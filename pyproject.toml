@@ -5,18 +5,18 @@ description = "A RESTful API for the data of FOEN (hydrodaten.admin.ch) for the 
 readme = "README.md"
 requires-python = ">=3.14"
 dependencies = [
-    "fastapi>=0.142",
-    "uvicorn>=0.54",
+    "fastapi>=0.165.2",
+    "uvicorn>=0.56",
     "jinja2>=3.1.6",
-    "pydantic-settings>=2",
-    "xmltodict>=1.0",
-    "httpx2>=2.13.1",
+    "pydantic-settings>=2.16.4",
+    "xmltodict>=1.1",
+    "httpx2>=2.18.1",
 ]
 
 [dependency-groups]
 dev = [
-    "pytest>=8",
-    "ruff>=0.16",
+    "pytest>=9.2",
+    "ruff>=0.17.6",
 ]
 
 [tool.uv]
