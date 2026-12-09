@@ -1,17 +1,16 @@
 import asyncio
 import contextlib
-import json
 import logging
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 from pathlib import Path
-from typing import Any
 
 from fastapi import FastAPI, HTTPException, Request
-from fastapi.responses import HTMLResponse
+from fastapi.responses import HTMLResponse, Response
 from fastapi.templating import Jinja2Templates
 
 from . import bafu
+from .cache import Entry, cache
 from .config import settings
 
 logging.basicConfig(level=logging.INFO, format="%(levelname)-9s %(name)s: %(message)s")
@@ -32,9 +31,16 @@ app = FastAPI(title="SwissHydroAPI", version=settings.apiversion, lifespan=lifes
 templates = Jinja2Templates(directory=Path(__file__).parent / "templates")
 
 
-def load(filename: str) -> Any:
-    with open(settings.data_dir / filename) as j:
-        return json.load(j)
+def load(filename: str) -> Entry:
+    try:
+        return cache.get(filename)
+    except FileNotFoundError:
+        raise HTTPException(status_code=503, detail="Data not available yet") from None
+
+
+def json_response(entry: Entry) -> Response:
+    """Serve the file content as-is, skipping FastAPI's validation and re-encoding."""
+    return Response(content=entry.raw, media_type="application/json")
 
 
 @app.get("/", include_in_schema=False, response_class=HTMLResponse)
@@ -43,7 +49,7 @@ async def root(request: Request):
     return templates.TemplateResponse(request, "index.html")
 
 
-# Endpoints are sync so file reads and JSON parsing run in the threadpool, not on the event loop
+# Endpoints are sync so (re)loading the files runs in the threadpool, not on the event loop
 
 
 @app.get("/api/v1/stations", tags=["stations"])
@@ -51,7 +57,7 @@ def stations():
     """
     Get a list of all stations
     """
-    return load("station_list.json")
+    return json_response(load("station_list.json"))
 
 
 @app.get("/api/v1/stations/data", tags=["stations"])
@@ -59,7 +65,7 @@ def stations_data():
     """
     Get a list of all stations with data
     """
-    return load("station_data.json")
+    return json_response(load("station_data.json"))
 
 
 @app.get("/api/v1/station/{id_or_name}", tags=["stations"])
@@ -67,13 +73,8 @@ def station(id_or_name: str):
     """
     Get all data for a given station by its ID or name
     """
-    data = load("station_data.json")
-    # if id is passed
-    if id_or_name in data:
-        return data[id_or_name]
-    # if name is passed
-    for v in data.values():
-        if v["name"] == id_or_name:
-            return v
-    # if no match is found
-    raise HTTPException(status_code=404, detail="Station not found")
+    entry = load("station_data.json")
+    station = entry.data.get(id_or_name) or entry.by_name.get(id_or_name)
+    if station is None:
+        raise HTTPException(status_code=404, detail="Station not found")
+    return station
