@@ -24,10 +24,17 @@ FROM python:3.14-slim-trixie
 ENV PYTHONUNBUFFERED=1 \
     PATH="/app/.venv/bin:$PATH"
 
-RUN mkdir /data
+RUN groupadd --system --gid 10001 app \
+ && useradd --system --uid 10001 --gid app --no-create-home --shell /usr/sbin/nologin app \
+ && mkdir /data \
+ && chown app:app /data
 
 WORKDIR /app
 COPY --from=builder /app /app
+
+# Docker lets unprivileged users bind ports < 1024 inside the container network namespace
+# (net.ipv4.ip_unprivileged_port_start=0), so port 80 keeps working without root
+USER app
 
 HEALTHCHECK --interval=1m --timeout=10s --start-period=2m \
   CMD ["python", "-m", "app.check"]
