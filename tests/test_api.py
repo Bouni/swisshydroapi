@@ -43,3 +43,27 @@ def test_station_not_found(client):
     r = client.get("/api/v1/station/nope")
     assert r.status_code == 404
     assert r.json() == {"detail": "Station not found"}
+
+
+def test_station_data_cached_until_file_changes(client, populated):
+    from app import bafu
+    from app.cache import cache
+
+    first = cache.get("station_data.json")
+    assert cache.get("station_data.json") is first  # unchanged file -> cache hit
+
+    data = {"9999": {"name": "New", "water-body-name": "Aare", "water-body-type": "river", "parameters": {}}}
+    bafu.write_output({}, data)  # replaces the file atomically, like the updater does
+
+    assert cache.get("station_data.json") is not first
+    assert client.get("/api/v1/station/New").json()["water-body-name"] == "Aare"
+    assert client.get("/api/v1/station/2009").status_code == 404
+    assert client.get("/api/v1/stations").json() == [
+        {"id": "9999", "name": "New", "water-body-name": "Aare", "water-body-type": "river"}
+    ]
+
+
+def test_data_not_available_yet(data_dir):
+    r = TestClient(app).get("/api/v1/stations")
+    assert r.status_code == 503
+    assert r.json() == {"detail": "Data not available yet"}
