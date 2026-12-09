@@ -160,7 +160,8 @@ async def ping_healthcheck(client: httpx2.AsyncClient, success: bool) -> None:
         await client.get(url, timeout=10)
         log.info("Sent %s ping to healthchecks.bouni.de", "SUCCESS" if success else "FAIL")
     except httpx2.HTTPError as e:
-        log.warning("Healthcheck ping failed: %s", e)
+        # don't log the exception message, it may contain the URL with the secret ping key
+        log.warning("Healthcheck ping failed: %s", type(e).__name__)
 
 
 def last_fetch() -> float:
