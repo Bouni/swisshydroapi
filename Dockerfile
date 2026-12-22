@@ -24,7 +24,10 @@ FROM python:3.15-slim-trixie
 ENV PYTHONUNBUFFERED=1 \
     PATH="/app/.venv/bin:$PATH"
 
-RUN groupadd --system --gid 10001 app \
+# Debian security fixes; pip (with its vendored urllib3, setuptools, ...) is not needed at runtime
+RUN apt-get update && apt-get -y upgrade && rm -rf /var/lib/apt/lists/* \
+ && pip uninstall -y pip \
+ && groupadd --system --gid 10001 app \
  && useradd --system --uid 10001 --gid app --no-create-home --shell /usr/sbin/nologin app \
  && mkdir /data \
  && chown app:app /data
